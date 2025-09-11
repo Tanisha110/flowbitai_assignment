@@ -1,4 +1,4 @@
-// Shared types across the monorepo
+// packages/types/src/index.ts
 
 export interface LineItem {
   description: string;
@@ -35,39 +35,20 @@ export interface InvoiceData {
   updatedAt?: string;
 }
 
-export interface UploadResponse {
-  fileId: string;
-  fileName: string;
-}
-
 export interface ExtractRequest {
   fileId: string;
   model: 'gemini' | 'groq';
 }
 
-export interface ExtractResponse {
-  vendor: Vendor;
-  invoice: Invoice;
+export interface UploadResponse {
+  fileId: string;
+  fileName: string;
 }
 
-export interface APIResponse<T = any> {
+export interface ApiResponse<T> {
   success: boolean;
   data?: T;
   error?: string;
-  message?: string;
 }
 
-// API endpoint types
-export interface SearchParams {
-  q?: string;
-  page?: number;
-  limit?: number;
-}
-
-export interface PaginatedResponse<T> {
-  data: T[];
-  total: number;
-  page: number;
-  limit: number;
-  totalPages: number;
-}
+export type AIModel = 'gemini' | 'groq';

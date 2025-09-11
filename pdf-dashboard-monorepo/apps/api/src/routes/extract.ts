@@ -2,14 +2,17 @@ import express, { Request, Response } from 'express';
 import { asyncHandler } from '../middleware/errorHandler';
 import { APIResponse, ExtractRequest, ExtractResponse } from '@pdf-dashboard/types';
 import { extractWithGemini } from '../services/geminiService';
-import { extractWithGroq } from '../services/groqService';
+
 import Joi from 'joi';
+import path from 'path';
+import fs from 'fs';
 
 const router = express.Router();
 
 // Validation schema for extract request
 const extractSchema = Joi.object({
   fileId: Joi.string().required(),
+  fileName: Joi.string().required(),
   model: Joi.string().valid('gemini', 'groq').required()
 });
 
@@ -24,9 +27,21 @@ router.post('/extract', asyncHandler(async (req: Request, res: Response<APIRespo
     });
   }
 
-  const { fileId, model }: ExtractRequest = value;
+  const { fileId, fileName, model }: ExtractRequest & { fileName: string } = value;
 
   try {
+    // Construct file path (adjust this path according to your upload directory structure)
+    const uploadsDir = process.env.UPLOADS_DIR || './uploads';
+    const filePath = path.join(uploadsDir, fileName);
+
+    // Check if file exists
+    if (!fs.existsSync(filePath)) {
+      return res.status(404).json({
+        success: false,
+        error: 'PDF file not found'
+      });
+    }
+
     let extractedData: ExtractResponse;
 
     // Choose AI service based on model parameter
@@ -38,19 +53,9 @@ router.post('/extract', asyncHandler(async (req: Request, res: Response<APIRespo
             error: 'Gemini API key not configured'
           });
         }
-        extractedData = await extractWithGemini(fileId);
+        extractedData = await extractWithGemini(filePath, fileId, fileName);
         break;
-
-      case 'groq':
-        if (!process.env.GROQ_API_KEY) {
-          return res.status(500).json({
-            success: false,
-            error: 'Groq API key not configured'
-          });
-        }
-        extractedData = await extractWithGroq(fileId);
-        break;
-
+        
       default:
         return res.status(400).json({
           success: false,
@@ -66,7 +71,7 @@ router.post('/extract', asyncHandler(async (req: Request, res: Response<APIRespo
 
   } catch (error) {
     console.error('Extraction error:', error);
-    
+        
     // Handle specific AI service errors
     if (error instanceof Error) {
       if (error.message.includes('API key')) {
